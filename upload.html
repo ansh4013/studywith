@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#16261f;--board:#174a3a;--chalk:#f7d766;--stamp:#3b3fa8;--line:#c5d3cd}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101815;--card:#182420;--ink:#e6efeb;--stamp:#a9adff;--line:#32443d}}
+*{box-sizing:border-box}
+body{font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:720px;margin:auto;padding:16px}
+h1{font-family:Georgia,serif;background:var(--board);color:#fff;padding:18px 16px;margin:0 0 12px;border-bottom:6px solid var(--chalk);border-radius:8px 8px 0 0}
+a{color:inherit;font-weight:600}
+input,select,button{font:inherit;width:100%;padding:11px;margin:5px 0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+input[type=checkbox]{width:auto;margin-right:8px}
+button{background:var(--board);color:#fff;border:0;cursor:pointer}
+button:hover{filter:brightness(1.15)}
+:focus-visible{outline:3px solid var(--stamp)}
+article{background:var(--card);border-left:6px solid var(--board);border-radius:8px;padding:14px;margin:14px 0}
+article>a:first-child{font:700 20px Georgia,serif}
+.ok{display:inline-block;color:var(--stamp);border:2px solid;padding:2px 10px;margin:8px 8px 4px 0;font:700 14px Georgia,serif;transform:rotate(-1.5deg)}
+details{margin-top:24px}summary{cursor:pointer;font-weight:600}
+</style><title>Upload a PDF</title>
+<h1>Upload a PDF</h1><p><a href="/">Library</a> | <a href="/upload">Upload</a> | <a href="/teachers">Teachers</a></p>
+<input id="title" placeholder="Title"><select id="subject"></select><select id="board"></select><select id="cls"></select>
+<input id="file" type="file" accept="application/pdf"><input id="pw" type="password" placeholder="Your upload password"><button id="go">Upload PDF</button><p id="m"></p>
+
+<details><summary>Owner: approve uploaders</summary>
+<input id="op" type="password" placeholder="Owner password"><input id="nm" placeholder="Person's name"><input id="np" type="password" placeholder="Password for them (8+ characters)">
+<button id="add">Approve uploader</button><button id="show">Show approved uploaders</button><p id="am"></p><div id="ul"></div></details>
+<script>
+const B=["CBSE","ICSE / ISC","West Bengal (WBBSE)","West Bengal (WBCHSE)","Other state board"],C=[...Array(12)].map((_,i)=>"Class "+(i+1));const $=i=>document.getElementById(i);const fill=(e,a)=>a.forEach(t=>$(e).add(new Option(t))); const SU=["English","Bengali","Hindi","Mathematics","Science","Physics","Chemistry","Biology","Social Science","History","Geography","Computer","Environmental Studies","Accountancy","Business Studies","Economics","Political Science","Other"];fill("board",B);fill("subject",SU);fill("cls",C);
+$("go").onclick=async()=>{const f=$("file").files[0];if(!f)return $("m").textContent="Choose a PDF.";$("m").textContent="Uploading…";
+const q=new URLSearchParams(["title","subject","board","cls"].map(i=>[i,$(i).value.trim()]));
+try{const r=await fetch("/api/upload?"+q,{method:"POST",headers:{"X-Password":encodeURIComponent($("pw").value)},body:f});
+$("m").textContent=r.ok?"Uploaded.":(await r.json()).error}catch{$("m").textContent="Upload failed. Check the file size and connection."}}
+async function admin(body){const r=await fetch("/api/uploaders",{method:"POST",headers:{"X-Password":encodeURIComponent($("op").value)},body:JSON.stringify(body)});
+const j=await r.json();$("am").textContent=r.ok?j.names.length+" approved":j.error;if(!r.ok)return;$("ul").replaceChildren();
+for(const n of j.names){const b=document.createElement("button");b.textContent="Remove "+n;b.onclick=()=>admin({action:"remove",name:n});$("ul").append(b)}}
+$("add").onclick=()=>admin({action:"add",name:$("nm").value,password:$("np").value});$("show").onclick=()=>admin({});
+</script>

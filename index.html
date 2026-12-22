@@ -1,0 +1,52 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#16261f;--board:#174a3a;--chalk:#f7d766;--stamp:#3b3fa8;--line:#c5d3cd}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101815;--card:#182420;--ink:#e6efeb;--stamp:#a9adff;--line:#32443d}}
+*{box-sizing:border-box}
+body{font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:720px;margin:auto;padding:16px}
+h1{font-family:Georgia,serif;background:var(--board);color:#fff;padding:18px 16px;margin:0 0 12px;border-bottom:6px solid var(--chalk);border-radius:8px 8px 0 0}
+a{color:inherit;font-weight:600}
+input,select,button{font:inherit;width:100%;padding:11px;margin:5px 0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+input[type=checkbox]{width:auto;margin-right:8px}
+button{background:var(--board);color:#fff;border:0;cursor:pointer}
+button:hover{filter:brightness(1.15)}
+:focus-visible{outline:3px solid var(--stamp)}
+article{background:var(--card);border-left:6px solid var(--board);border-radius:8px;padding:14px;margin:14px 0}
+article>a:first-child{font:700 20px Georgia,serif}
+.ok{display:inline-block;color:var(--stamp);border:2px solid;padding:2px 10px;margin:8px 8px 4px 0;font:700 14px Georgia,serif;transform:rotate(-1.5deg)}
+details{margin-top:24px}summary{cursor:pointer;font-weight:600}
+.folder{display:block;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:10px 0;text-decoration:none}.folder:hover,.folder:focus{border-color:#e0951b}.welcome{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:2px 16px}#crumbs{font-size:14px}
+</style><title>Study Shelf</title>
+<h1>Study Shelf</h1><p><a href="/">Library</a> | <a href="/upload">Upload</a> | <a href="/teachers">Teachers</a></p>
+<input id="q" type="search" placeholder="Search all PDFs"><p id="crumbs"></p>
+<div class="welcome" id="hi"><h2>Welcome to Study Shelf</h2><p>Study material for classes 1 to 12, free to read and download. Choose your board, then your class and subject.</p></div>
+<div id="list"></div>
+<script>
+
+const B=["CBSE","ICSE / ISC","West Bengal (WBBSE)","West Bengal (WBCHSE)","Other state board"],C=[...Array(12)].map((_,i)=>"Class "+(i+1));const $=i=>document.getElementById(i);const fill=(e,a)=>a.forEach(t=>$(e).add(new Option(t))); const SU=["English","Bengali","Hindi","Mathematics","Science","Physics","Chemistry","Biology","Social Science","History","Geography","Computer","Environmental Studies","Accountancy","Business Studies","Economics","Political Science","Other"];let D=[];
+const el=(t,x)=>{const e=document.createElement(t);e.textContent=x||"";return e};
+function card(p){
+const a=el("article"),l=el("a",p.title);l.href="/files/"+p.id;a.append(l,el("div",[p.cls,p.board,p.subject,p.by&&"Uploaded by "+p.by].filter(Boolean).join(", ")));
+const dl=el("a","Download PDF");dl.href="/download/"+p.id;dl.style.display="block";a.append(dl);
+if(p.at&&Date.now()/1000-p.at<604800){const w=el("span"," New");w.className="ok";a.insertBefore(w,l.nextSibling)}
+const rd=el("a","Read online");rd.href="/files/"+p.id;rd.target="_blank";a.append(rd);
+const sh=el("button","Share link");sh.onclick=async()=>{const url=location.origin+"/download/"+p.id;try{if(navigator.share)await navigator.share({title:p.title,url});else{await navigator.clipboard.writeText(url);sh.textContent="Link copied"}}catch(e){if(e.name!="AbortError")prompt("Copy this link",url)}};a.append(sh);
+const ed=el("button","Edit title");ed.onclick=async()=>{const t=prompt("New title (teacher approvals will be cleared)",p.title);if(!t)return;const pw=prompt("Owner password");if(!pw)return;
+const r=await fetch("/api/rename?id="+p.id+"&title="+encodeURIComponent(t),{method:"POST",headers:{"X-Password":encodeURIComponent(pw)}});if(!r.ok)alert((await r.json()).error);load()};a.append(ed);
+for(const n of p.approved){const s=el("div","Approved by "+n);s.className="ok";a.append(s)}
+const k=el("button","Teacher: approve or withdraw");k.onclick=async()=>{const pw=prompt("Teacher password");if(!pw)return;
+const r=await fetch("/api/approve?id="+p.id,{method:"POST",headers:{"X-Password":encodeURIComponent(pw)}});if(!r.ok)alert((await r.json()).error);load()};a.append(k);const x=el("button","Delete PDF");x.onclick=async()=>{const pw=prompt("Upload password to delete "+p.title);if(!pw)return;
+const r=await fetch("/api/delete?id="+p.id,{method:"POST",headers:{"X-Password":encodeURIComponent(pw)}});if(!r.ok)alert((await r.json()).error);load()};a.append(x);
+return a}
+function folder(name,path,n){const a=el("a","\uD83D\uDCC1 "+name+(n?" ("+n+")":""));a.className="folder";a.href="#"+path.map(encodeURIComponent).join("/");return a}
+function draw(){const path=location.hash.slice(1).split("/").filter(Boolean).map(decodeURIComponent),q=$("q").value.trim().toLowerCase(),L=$("list"),C1=$("crumbs");
+L.replaceChildren();C1.replaceChildren();$("hi").hidden=!!(q||path.length);
+const home=el("a","Home");home.href="#";C1.append(home);
+path.forEach((n,i)=>{const a=el("a",n);a.href="#"+path.slice(0,i+1).map(encodeURIComponent).join("/");C1.append(" / ",a)});
+const [b,c,s]=path,inside=D.filter(p=>(!b||p.board===b)&&(!c||p.cls===c)&&(!s||p.subject===s));
+if(q||s){const found=(q?D:inside).filter(p=>(p.title+" "+p.subject).toLowerCase().includes(q));
+found.forEach(p=>L.append(card(p)));if(!found.length)L.textContent=q?"No PDFs match.":"Nothing here yet. New material will appear in this folder.";return}
+const key=c?"subject":b?"cls":"board";
+(c?SU:b?C:B).forEach(n=>L.append(folder(n,[...path,n],inside.filter(p=>p[key]===n).length)))}
+async function load(){D=await(await fetch("/api/pdfs")).json();draw()}
+$("q").oninput=draw;addEventListener("hashchange",()=>{$("q").value="";draw();scrollTo(0,0)});load();
+</script>
